@@ -1,9 +1,9 @@
-Modern Editor Commanding API Revised
+# Modern Editor Commanding API Revised
 
-Feature Team: Editor 	
-Owner: Oleg Tkachenko 
-Document Type: Dev Design Doc 
-Release: 15.6 
+* Feature Team: Editor 	
+* Owner: Oleg Tkachenko 
+* Document Type: Dev Design Doc 
+* Release: 15.6 
 
 This is an update to the original Modern Editor Commanding spec, containing revisions that are necessary to stabilize and adopt modern commanding in VS and VS for Mac.
 Major changes to the original spec:
