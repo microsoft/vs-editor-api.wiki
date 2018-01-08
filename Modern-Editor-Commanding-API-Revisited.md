@@ -1,11 +1,10 @@
-# Modern Editor Commanding API Revised
-
 * Feature Team: Editor 	
 * Owner: Oleg Tkachenko 
 * Document Type: Dev Design Doc 
 * Release: 15.6 
 
 This is an update to the original Modern Editor Commanding spec, containing revisions that are necessary to stabilize and adopt modern commanding in VS and VS for Mac.
+
 Major changes to the original spec:
 1.	Optional support for chained command handlers
 2.	Contained language support (Venus/Razor)
@@ -13,13 +12,15 @@ Major changes to the original spec:
 4.	Custom commands
 5.	Cancellability
 
-Overview
+## Overview
 
-IOleCommandTarget is a command dispatching strategy that originated in Windows. The editor uses this interface to build up a chain of IOleCommandTargets. The Visual Studio shell translates keystrokes into commands and sends them to the first command target in our chain. The command is then passed along the chain one command target at a time. Commands often pass through command targets that have no interest in the given command at all.
-Handling keystrokes can be a challenge for extenders who aren’t familiar with this interface. The simplest sample I found is located here on GitHub. Because extenders are inserting themselves into the editor’s command chain they can slow down every keystroke in Visual Studio without realizing it. There’s another example of handling commands in PTVS worth looking at.
-Another downside is that it is difficult for us (the Editor Team) to accurately measure performance in a fine-grained manner. For example, currently we can see that a TypeChar was slow within Roslyn’s command target, but the only way to find out which exactly Roslyn command handler was to blame is to analyze traces, which doesn't scale for dynamic perf diagnostics purposes.
+[IOleCommandTarget](https://msdn.microsoft.com/en-us/library/windows/desktop/ms683797(v=vs.85).aspx) is a command dispatching strategy that originated in Windows. The editor uses this interface to build up a chain of IOleCommandTargets. The Visual Studio shell translates keystrokes into commands and sends them to the first command target in our chain. The command is then passed along the chain one command target at a time. Commands often pass through command targets that have no interest in the given command at all.
 
-Goals
+Handling keystrokes can be a challenge for extenders who aren’t familiar with this interface. The simplest sample I found is located [here on GitHub](https://github.com/SergeyVinyar/VSBookmarks/blob/1cefa5b562d4d4c1d789ed75da71dacdb05ad548/VSBookmarks/CommandFilter.cs). Because extenders are inserting themselves into the editor’s command chain they can slow down every keystroke in Visual Studio without realizing it. There’s another example of handling commands [in PTVS](https://github.com/Microsoft/PTVS/blob/f71df86801f4bb1b75deaff2e874b73442be9c4d/Python/Product/PythonTools/PythonTools/Navigation/EditFilter.cs) worth looking at.
+
+Another downside is that it is difficult for us (the Editor Team) to accurately measure performance in a fine-grained manner. For example, currently we can see that a TypeChar was slow within Roslyn’s command target, but the only way to find out which exactly Roslyn command handler was to blame is to analyze traces, which doesn't scale for dynamic performance diagnostics purposes.
+
+## Goals
 
 We would like to redesign commanding in the Editor with the following goals:
 -	Do not require IOleCommandTarget from command handlers
@@ -34,39 +35,33 @@ We would like to redesign commanding in the Editor with the following goals:
 -	It’s easy to migrate existing command filters
 -	It’s easy to migrate existing Roslyn command handlers
 
-Non-goals
+## Non-goals
 
 We have the following non-goals from our redesigned commanding system:
 -	We are not trying to entirely replace IOleCommandTarget. It’s expected that customers could still use this interface if they require it. We will start deprecating it though, pushing internal partners towards modern command handlers first.
 -	We are not trying to noticeably improve performance of base installs of Visual Studio. Although the chaining is inefficient, most of our internal command targets are good citizens and the chain is not the source of typing delays. 
 -	The command handlers will not run on the background thread or asynchronously.
 
-High level architecture
+## High level architecture
 
 The modern editor commanding API consists of several components:
 
-Command Identifier
-
+#### Command Identifier
 A command is uniquely identified by a unique strong name class derived from CommandArgs.
 
-Command Binding
-
+#### Command Binding
 A command binding is host specific way to bind command identifiers to host specific commands and shortcuts. For example in VS a command binding maps (guid, id) pair uniquely identifying VS command to a command identifier.
 
-Command Handler
-
+#### Command Handler
 A command handler handles one or more commands uniquely identified by command identifiers.
 
-Command Handler Service
-
+#### Command Handler Service
 A command handler service exposes command handlers for a given context (for example editor command handlers for a given text view).
 
-Command Target Adapter
-
+#### Command Target Adapter
 A command handler adapter exposes modern editor commanding to a different commanding system, for example IOleCommandTarget based commanding in VS and as such allows inter command system integration (for example whole editor being a single IOleCommandTarget node in VS commanding).
 
-CommandArgs
-
+#### CommandArgs
 CommandArgs serves as both unique command identifier and a container for command specific arguments.
 
 CommandArgs is an abstract base class all command specific command args derive from:
