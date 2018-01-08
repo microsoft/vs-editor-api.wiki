@@ -368,7 +368,7 @@ c.	Have specified a relevant text view role
 6.	Editor orders them according to any [Order] attributes and forms an implicit chain
 7.	Editor invokes first handler in the chain.
 
-Why Allow Chaining of Command Handlers
+## Why Allow Chaining of Command Handlers
 
 Per Roslyn adoption of the modern commanding  (Web view), about half of all Roslyn command handlers depend on chaining with the following command handlers. One distinctive characteristic of those is that they are targeting common commands they don’t exclusively own (typically editor commands like Return or Delete) – in a sense they are customizing/augmenting those commands. There are 3 kind of dependency:
 1.	Some handlers rely on the following chain to enable a command as they don’t have enough information to make that decision on their own.
