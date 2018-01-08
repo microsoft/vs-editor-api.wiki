@@ -208,7 +208,8 @@ namespace Microsoft.VisualStudio.Commanding
         /// </summary>
         public static CommandState Unspecified { get; } = new CommandState(isUnspecified: true);
     }
-}```
+}
+```
 
 Simple command handler: 
 ```
