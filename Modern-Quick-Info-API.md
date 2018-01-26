@@ -233,8 +233,7 @@ IQuickInfoSession’s WPF dependency has made it impossible to reuse any of the 
     /// </summary>
     /// <remarks>
     /// This class is always constructed and disposed on the UI thread and called on
-    /// a non-UI thread. Callers that require the UI thread must explicitly marshal there with
-    /// <see cref="JoinableTaskFactory.SwitchToMainThreadAsync(CancellationToken)"/>.
+    /// a non-UI thread.
     /// Content objects are resolved into UI constructs via the <see cref="IViewElementFactoryService"/>.
     /// </remarks>
     public interface IAsyncQuickInfoSource : IDisposable
@@ -283,3 +282,16 @@ IQuickInfoSession’s WPF dependency has made it impossible to reuse any of the 
     }
 ```
 
+- QuickInfoItem: A data transfer object defining a object to display in the Quick Info and an ITrackingSpan of text on any buffer in the view's BufferGraph to which it applies. object is resolved to a platform-specific UI element on the UI thread when the tooltip is constructed via the IViewElementFactoryService.
+
+```
+        /// <summary>
+        /// Constructs a new instance of <see cref="QuickInfoItem"/>.
+        /// </summary>
+        /// <exception cref="ArgumentNullException">Thrown if item is null.</exception>
+        /// <param name="applicableToSpan">The span to which <paramref name="item"/> is applicable.</param>
+        /// <param name="item">The Quick Info item.</param>
+        public QuickInfoItem(ITrackingSpan applicableToSpan, object item)
+        {
+        }
+```
