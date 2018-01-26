@@ -64,7 +64,7 @@ The Visual Studio Quick Info API is a specialization of the Intellisense family 
 
 ## New Design
 
-The new Quick Info API design must be cross platform capable and async but must not reduce the flexibility of the feature for our existing customers.
+The new Quick Info API design must be cross platform capable and async but must not reduce the flexibility of the feature for our existing customers. Quick Info ToolTips are invoked via the [Modern ToolTip API](https://github.com/Microsoft/vs-editor-api/wiki/Modern-ToolTip-API) and its abstractions.
 
 ### Requirements
 
@@ -282,7 +282,7 @@ IQuickInfoSession’s WPF dependency has made it impossible to reuse any of the 
     }
 ```
 
-- QuickInfoItem: A data transfer object defining a object to display in the Quick Info and an ITrackingSpan of text on any buffer in the view's BufferGraph to which it applies. object is resolved to a platform-specific UI element on the UI thread when the tooltip is constructed via the IViewElementFactoryService.
+- QuickInfoItem: A data transfer object defining a object to display in the Quick Info and an ITrackingSpan of text on any buffer in the view's BufferGraph to which it applies. object is resolved to a platform-specific UI element on the UI thread when the tooltip is constructed via the [IViewElementFactoryService](https://github.com/Microsoft/vs-editor-api/wiki/Modern-ToolTip-API).
 
 ```
         /// <summary>
