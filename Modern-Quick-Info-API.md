@@ -87,7 +87,7 @@ The new Quick Info API design must be cross platform capable and async but must 
 
 IQuickInfoSession’s WPF dependency has made it impossible to reuse any of the existing Quick Info specific interfaces, so I propose that we create an entirely new set of QuickInfo APIs, distinguished by the prefix ‘Async’ or ‘Portable’.
 
-- IAsyncQuickInfoBroker: Now allows invoking Quick Info in an async fashion to avoid loss of responsiveness. Multiple quick info sessions, though supported by the classic Quick Info APIs signature, was felt to be an unneeded complexity and was removed.
+- IAsyncQuickInfoBroker: Interface for programmatically invoking Quick Info at a point in a text view. This code is primarily called by the editor itself, but it is exposed for extenders that want to invoke Quick Info explicitly. Now allows invoking Quick Info in an async fashion to avoid loss of responsiveness. Multiple quick info sessions, though supported by the classic Quick Info APIs signature, was felt to be an unneeded complexity and was removed.
 
 ```
     /// <summary>
@@ -150,7 +150,7 @@ IQuickInfoSession’s WPF dependency has made it impossible to reuse any of the 
         IAsyncQuickInfoSession GetSession(ITextView textView);
     }
 ```
-- IAsyncQuickInfoSession: Removes the WPF dependency and no longer allows providers to see and modify content from other providers to allow for querying the providers in parallel on a non-UI thread. All members are safe to call from any thread, however, the TextView is subject to the typical ITextView threading requirements.
+- IAsyncQuickInfoSession: Implemented by the editor, this interface exposes the state of a computing, visible, or dismissed quick info session. This iteration removes the WPF dependency, introduces async calling patterns, and isolates providers. The session can no longer be modified directly. All changes to the session must be additive in nature and provided via an IAsyncQuickInfoSource. Features that wish to display only their content to the user can do so via the cross platform IToolTipService instead of using quick info. All members are safe to call from any thread, however, the TextView is subject to the typical ITextView threading requirements.
 
 ```
     /// <summary>
@@ -225,9 +225,18 @@ IQuickInfoSession’s WPF dependency has made it impossible to reuse any of the 
         Task DismissAsync();
     }
 ```
-- IAsyncQuickInfoSource: Removes the WPF dependency and no longer allows providers to see and modify content from other providers. This allows for querying the various providers in parallel on a non-UI thread and simplifies our extensibility scenarios.
+- IAsyncQuickInfoSource: Extender provided object that interfaces with the language service and provides content for Quick Info at a specific point. This iteration removes the WPF dependency and isolates providers so that they can be queried in parallel.
 
 ```
+    /// <summary>
+    /// Source of Quick Info tooltip content item, proffered to the IDE by a <see cref="IAsyncQuickInfoSourceProvider"/>.
+    /// </summary>
+    /// <remarks>
+    /// This class is always constructed and disposed on the UI thread and called on
+    /// a non-UI thread. Callers that require the UI thread must explicitly marshal there with
+    /// <see cref="JoinableTaskFactory.SwitchToMainThreadAsync(CancellationToken)"/>.
+    /// Content objects are resolved into UI constructs via the <see cref="IViewElementFactoryService"/>.
+    /// </remarks>
     public interface IAsyncQuickInfoSource : IDisposable
     {
         /// <summary>
