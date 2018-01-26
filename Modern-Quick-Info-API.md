@@ -24,7 +24,7 @@ This document captures the steps taken to produce a portable Quick Info API for 
 - Reduction in Quick Info flexibility. The new APIs should eventually be able to supersede the old.
 - Direct platformization of Roslyn Quick Info infrastructure. Much of this infrastructure was designed to achieve async behavior in the classic synchronous Quick Info world and does not satisfy all of our needs.
 
-## Sub-Tasks
+## Tasks
 
 - Remove WPF dependencies from Quick Info API.
 - Create new async APIs to reduce impact on responsiveness.
