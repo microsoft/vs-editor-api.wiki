@@ -27,7 +27,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - IToolTipService: Cross platform service for creating an IToolTipPresenter for the particular platform. Language services and IDE features can use this service to create a fully accessible, themed ToolTip with their chosen content on both Visual Studio proper and Visual Studio for Mac.
 
-```
+```csharp
     /// <summary>
     /// Cross platform service for the creation and management of ToolTips.
     /// </summary>
@@ -56,7 +56,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - IToolTipPresenter: Defines an interface for interacting with IDE tooltips. On calls to StartOrUpdate, the content of the tooltip is updated by converting _content_ to its equivalent platform-specific UI element via the IViewElementFactoryService.
 
-```
+```csharp
     /// <summary>
     /// A platform-specific ToolTip implementation.
     /// </summary>
@@ -99,7 +99,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - IToolTipPresenterFactory: MEF component part exporting an object that creates a platform-specific tooltip presenter for use by the IDE. Visual Studio proper and Visual Studio for Mac both provide a single default implementation. Extenders can override this implementation by exporting a new implementation, ordered before "default".
 
-```
+```csharp
 
     /// <summary>
     /// Proffers a platform-specific <see cref="IToolTipPresenter"/> to the IDE.
@@ -133,7 +133,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - IViewElementFactoryService: Cross platform service for converting from data objects to their platform specific UI representation. This method is used within the IToolTipPresenter implementation to resolve the given objects to platform specific UI (UIElement on Windows).
 
-```
+```csharp
     /// <summary>
     /// A service for converting from data objects to their platform specific UI representation.
     /// </summary>
@@ -169,7 +169,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - IViewElementFactory: Defines a reusable conversion from an intermediate object to its platform specific UI element. The IDE has built in conversions defined for several common types of content. See 'Supported Content' section.
 
-```
+```csharp
     /// <summary>
     /// Converts from an object to its equivalent platform specific UI element.
     /// </summary>
@@ -206,7 +206,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 ## Supported Conversions:
 - ContainerElement: Wraps a sequence of objects that will be recursively resolved to platform specific UI and hosted in either a stacked formation or a sequential, wrapped formation. On Windows, this resolves to either a wrap panel or a stack panel.
 
-```
+```csharp
     /// <summary>
     /// Represents a container of zero or more elements for display in an <see cref="IToolTipPresenter"/>.
     /// </summary>
@@ -229,7 +229,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - ImageElement: Resolves a cross platform ImageId to a platform specific icon UIElement. ImageId is a cross platform proxy-type for the Visual Studio ImageMoniker, which cannot be used on Visual Studio for Mac because COM-style type unification is not supported on the Mono runtime. Conversions
 
-```
+```csharp
     /// <summary>
     /// Represents an image in an <see cref="IToolTipService"/> <see cref="IToolTipPresenter"/>.
     /// </summary>
@@ -252,7 +252,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - ClassifiedTextRun: Represents a run of classified text. At resolution time, this text is converted to a platform specific colorized text element with the formatting from the specified classification type applied to it. Must be hosted within a ClassifiedTextElement.
 
-```
+```csharp
     /// <summary>
     /// Represents a contiguous run of classified text in an <see cref="IToolTipService"/> <see cref="IToolTipPresenter"/>.
     /// </summary>
@@ -283,7 +283,7 @@ Listed APIs are in primarily located in Microsoft.VisualStudio.Text.UI.dll.
 
 - ClassifiedTextElement: A collection of classified text runs.
 
-```
+```csharp
     /// <summary>
     /// Represents a block of classified text in an <see cref="IToolTipService"/> <see cref="IToolTipPresenter"/>.
     /// </summary>
@@ -315,7 +315,7 @@ Conversion between ImageMoniker and cross-platform ImageIds can be performed on 
 
 On Mac, you can explicitly perform this conversion by constructing an ImageId with the same Guid and int pair.
 
-```
+```csharp
     /// <summary>
     /// Extension methods for translating ImageMonikers to and from other types.
     /// </summary>
