@@ -47,8 +47,7 @@ When the completion item is about to be committed, Editor calls [TryCommit](http
 
 Speaking of complicated language services - `TryCommit` was written for these language services. In most cases, feel free to return [CommitResult.Unhandled](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#F-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CommitResult-Unhandled). When all `IAsyncCompletionCommitManager`s return `CommitResult.Unhandled`, Editor will simply insert the completion item into the text buffer in the appropriate location.
 
-How to extend a language with new completion items
-===
+# How to extend a language with new completion items
 
 The async completion API allows you to create extension that adds new completion items, without concerning you with the syntax tree or how to commit the item. These questions will be delegated to the language service. You just need to
 implement [IAsyncCompletionSourceProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSourceProvider) that returns an instance of [IAsyncCompletionSource](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource)
@@ -57,10 +56,20 @@ When you implement [TryGetApplicableSpan](https://github.com/Microsoft/vs-editor
 
 Implement [GetCompletionContextAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-GetCompletionContextAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionTrigger,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan,System-Threading-CancellationToken-) where you provide completion items. They will be added to items from other sources. Implement [GetDescriptionAsync](GetDescriptionAsync) that will provide tooltips for items you provided.
 
+# How to implement custom sorting and filtering
 
-## How to implement the UI
+Visual Studio provides standard sorting and filtering facilities, but you may want to provide custom behavior for specific ContentType or TextViewRoles. Decorate `IAsyncCompletionItemManagerProvider` with MEF metadata to narrow the scope for your UI.
 
-Implement [IAsyncCompletionCommitManagerProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManagerProvider) that returns an instance of [IAsyncCompletionCommitManager](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManager)
+Implement [IAsyncCompletionItemManagerProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManagerProvider) that returns an instance of [IAsyncCompletionItemManager](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager)
+
+`To do: write this section, and write about IAsyncCompletionSession`
+
+
+# How to implement the UI
+
+Visual Studio provides standard UI, but you may want to create a custom UI for specific ContentType or TextViewRoles. Decorate `ICompletionPresenterProvider ` with MEF metadata to narrow the scope for your UI.
+
+Implement [ICompletionPresenterProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenterProvider) that returns an instance of [ICompletionPresenter](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenter)
 
 This interface represents a class that manages the user interface. When we first show the completion UI, we call the [Open](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenter-Open-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionPresentationViewModel-) method, and subsequently we call the [Update](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenter-Update-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionPresentationViewModel-) method. Both methods accept a single parameter of type [CompletionPresentationViewModel](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionPresentationViewModel) which contains data required to render the UI. We call these methods on the UI thread.
 
@@ -76,7 +85,7 @@ When user changes the selected item by clicking on it, call CompletionItemSelect
 
 Handling of Up, Down, Page Up and Page Down keys is done on the Editor's side, the UI should not handle these cases. When handling Page Up and Page Down keys, we use the [ICompletionPresenterProvider.ResultsPerPage](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#P-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenterProvider-ResultsPerPage) property to select appropriate item.
 
-## Best practices
+# Best practices
 
 ### Best practices for completion item source
 
@@ -88,11 +97,11 @@ static readonly CompletionFilter PropertyFilter = new CompletionFilter("Properti
 static readonly ImmutableArray<CompletionFilter> PropertyFilters = new CompletionFilter[] { PropertyFilter }.ToImmutableArray();
 ```
 
-## Walkthrough To Do
+# Walkthrough To Do
 
 This walkthrough does not cover `IAsyncCompletionItemManager` and `IAsyncCompletionSession` which are subject to change.
 
-## Development To Do
+# Development To Do
 
 I would like to refactor ItemManager method calls that use many parameters to use dedicated data transfer object. In particular,
 IAsyncCompletionSession - for access to the property bag and text view
