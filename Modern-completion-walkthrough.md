@@ -3,6 +3,9 @@
 Hello and welcome to the async completion API walkthrough.
 
 The API is defined in `Microsoft.VisualStudio.Language` nuget, in the `Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion` namespace.
+All helper types are defined in `Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion.Data` namespace.
+
+![image](https://user-images.githubusercontent.com/1673956/39842615-f281077e-539b-11e8-8440-1421f9cbe7fd.png)
 
 Completion uses MEF to discover extensions. Specifically, we are looking for exports of type `IAsyncCompletionSourceProvider`, `IAsyncCompletionItemManagerProvider`, `IAsyncCompletionCommitManagerProvider` and `ICompletionPresenterProvider`. Each export must be decorated with `Name` and `ContentType` metadata. It may be decorated with `TextViewRoles` and `Order` metadata.
 
