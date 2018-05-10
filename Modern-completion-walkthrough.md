@@ -2,6 +2,18 @@
 
 Hello and welcome to the async completion API walkthrough.
 
+**Table of contents:**
+
+* [Basics](#basics)
+* [How to implement a language service that participates in async completion API](#how-to-implement-a-language-service-that-participates-in-async-completion-api)
+* [How to extend a language with new completion items](#how-to-extend-a-language-with-new-completion-items)
+* [How to implement custom sorting and filtering](#how-to-implement-custom-sorting-and-filtering)
+* [How to implement the UI](#how-to-implement-the-ui)
+* [How to interact with completion](#how-to-interact-with-completion)
+* [Best practices](#best-practices)
+
+# Basics
+
 The API is defined in `Microsoft.VisualStudio.Language` nuget, in the `Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion` namespace.
 All helper types are defined in `Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion.Data` namespace.
 
@@ -21,7 +33,7 @@ If at least one `IAsyncCompletionSource` returned `true` from `TryGetApplicableS
 
 We will attempt to get completion items by asynchronously calling [GetCompletionContextAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-GetCompletionContextAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionTrigger,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan,System-Threading-CancellationToken-) where you provide completion items.
 
-This method will be called on all available `IAsyncCompletionSource`s, even if they returned `false` from `TryGetApplicableSpan`. 
+This method will be called on all available `IAsyncCompletionSource`s, even if they returned `false` from `TryGetApplicableSpan`.
 _This is to accommodate for extensions who wish to add completion items without the need to care about the language's syntax, and potential interference with the main language service._
 
 Items from all sources will be combined and eventually displayed in the UI. The UI will call [GetDescriptionAsync](GetDescriptionAsync) to build tooltips for items you provided.
@@ -56,13 +68,13 @@ Implement [GetCompletionContextAsync](https://github.com/Microsoft/vs-editor-api
 
 # How to implement custom sorting and filtering
 
-Visual Studio provides standard sorting and filtering facilities, but you may want to provide custom behavior for ContentType and TextViewRoles of your choice. 
+Visual Studio provides standard sorting and filtering facilities, but you may want to provide custom behavior for ContentType and TextViewRoles of your choice.
 
 Implement [IAsyncCompletionItemManagerProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManagerProvider) that returns an instance of [IAsyncCompletionItemManager](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager). Decorate `IAsyncCompletionItemManagerProvider` with MEF metadata `ContentType` and optionally `TextViewRoles` to narrow the scope of your extension.
 
 The completion feature in Visual Studio is represented by `IAsyncCompletionSession` (we'll now call it "Session"). This object is active from the moment completion is "triggered" (see [TryGetApplicableSpan](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-TryGetApplicableSpan-System-Char,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan@-)) until it is Dismissed (pressing Escape or clicking away from completion UI) or until a completion item is Commited. The Session object holds properties that don't drastically change throughout the lifetime of the session: it stores the `ITrackingSpan` where completion is happening, has a reference to the `ITextView` (which may be null in Cascade!) and has a `PropertyBag`.
 
-Immediately after obtaining `CompletionItem`s from `IAsyncCompletionSource`s, the Session calls [SortCompletionListAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager-SortCompletionListAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInitialData,System-Threading-CancellationToken-). Then, the Session calls [UpdateCompletionListAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager-UpdateCompletionListAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInstantenousData,System-Threading-CancellationToken-) and will do so as long as the user is typing. Both methods are called asynchronously and take similar paremeters which we will cover shortly. 
+Immediately after obtaining `CompletionItem`s from `IAsyncCompletionSource`s, the Session calls [SortCompletionListAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager-SortCompletionListAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInitialData,System-Threading-CancellationToken-). Then, the Session calls [UpdateCompletionListAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager-UpdateCompletionListAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInstantenousData,System-Threading-CancellationToken-) and will do so as long as the user is typing. Both methods are called asynchronously and take similar paremeters which we will cover shortly.
 
 The purpose of `SortCompletionListAsync` is to sort items we received from multiple `IAsyncCompletionSource`s.
 `UpdateCompletionListAsync` will receive this sorted list. This is merely a performance improvement so that `UpdateCompletionListAsync` doesn't need to sort.
@@ -72,7 +84,7 @@ The purpose of `UpdateCompletionListAsync` is to produce a final list of items t
 **Important:**
 
 Let's go over the asynchronous computation model.
-Suppose user is continuously typing. At every keystroke, we take a reference to the text snapshot in the editor. If we have time, we call `UpdateCompletionListAsync`. If user typed quickly, we won't call `UpdateCompletionListAsync`. Or perhaps user typed (and modified editor's contents) while you were processing `UpdateCompletionListAsync`. 
+Suppose user is continuously typing. At every keystroke, we take a reference to the text snapshot in the editor. If we have time, we call `UpdateCompletionListAsync`. If user typed quickly, we won't call `UpdateCompletionListAsync`. Or perhaps user typed (and modified editor's contents) while you were processing `UpdateCompletionListAsync`.
 
 This means that information from `IAsyncCompletionSession` or its reference to `ITextView` may be stale. This is why we maintain an immutable model that stores all important properties of the completion session. We select the relevant bits and put them into second parameter of `SortCompletionListAsync` and `UpdateCompletionListAsync`: [SessionInitialData](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInitialData-#ctor-System-Collections-Immutable-ImmutableArray%7BMicrosoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-CompletionItem%7D,Microsoft-VisualStudio-Text-ITextSnapshot,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-InitialTrigger-) and [SessionInstantenousData](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInstantenousData) respectively.
 
@@ -112,13 +124,3 @@ static readonly ImageElement PropertyImage = new AccessibleImageElement(KnownMon
 static readonly CompletionFilter PropertyFilter = new CompletionFilter("Properties", "P", PropertyImage);
 static readonly ImmutableArray<CompletionFilter> PropertyFilters = new CompletionFilter[] { PropertyFilter }.ToImmutableArray();
 ```
-
-# Walkthrough To Do
-
-This walkthrough does not cover `IAsyncCompletionItemManager` and `IAsyncCompletionSession` which are subject to change.
-
-# Development To Do
-
-I would like to refactor ItemManager method calls that use many parameters to use dedicated data transfer object. In particular,
-IAsyncCompletionSession - for access to the property bag and text view
-AsyncCompletionSessionInstantenousState - for data pertinent to the particular call to ItemManager. It contains up to date information about the text snapshot and state of completion session
