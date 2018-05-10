@@ -7,13 +7,7 @@ All helper types are defined in `Microsoft.VisualStudio.Language.Intellisense.As
 
 ![image](https://user-images.githubusercontent.com/1673956/39842615-f281077e-539b-11e8-8440-1421f9cbe7fd.png)
 
-Completion uses MEF to discover extensions. Specifically, we are looking for exports of type `IAsyncCompletionSourceProvider`, `IAsyncCompletionItemManagerProvider`, `IAsyncCompletionCommitManagerProvider` and `ICompletionPresenterProvider`. Each export must be decorated with `Name` and `ContentType` metadata. It may be decorated with `TextViewRoles` and `Order` metadata.
-
-### Request for team's opinion:
-
-I would like to move data transfer objects into
-`Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion.Data`
-so that user's first interaction with `Microsoft.VisualStudio.Language.Intellisense.AsyncCompletion` is easy and not threatening. Once they begin to implement one of the fundamental APIs above, they will naturally use the `.Data` child namespace
+Completion in VS uses MEF to discover extensions. Specifically, VS is looking for exports of type `IAsyncCompletionSourceProvider`, `IAsyncCompletionItemManagerProvider`, `IAsyncCompletionCommitManagerProvider` and `ICompletionPresenterProvider`. Each export must be decorated with `Name` and `ContentType` metadata. It may be decorated with `TextViewRoles` and `Order` metadata.
 
 # How to implement a language service that participates in async completion API
 
@@ -23,11 +17,12 @@ Implement [IAsyncCompletionSourceProvider](https://github.com/Microsoft/vs-edito
 
 When user interacts with Visual Studio, e.g. by typing, the editor will see if it is appropriate to begin a completion session. We do so by calling [TryGetApplicableSpan](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-TryGetApplicableSpan-System-Char,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan@-). This method is invoked on UI thread while the user is typing, therefore it is important to return promptly. Usually, you just need to make a syntactic check whether completion is appropriate at the given location.
 
-If at least one `IAsyncCompletionSource` returned `true` from `TryGetApplicableSpan`, completion session will commence and begin processing on the background thread.
+If at least one `IAsyncCompletionSource` returned `true` from `TryGetApplicableSpan`, completion session will start and begin processing on the background thread.
 
-We will attempt to get completion items, by asynchronously calling [GetCompletionContextAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-GetCompletionContextAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionTrigger,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan,System-Threading-CancellationToken-) where you provide completion items.
+We will attempt to get completion items by asynchronously calling [GetCompletionContextAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-GetCompletionContextAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-CompletionTrigger,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan,System-Threading-CancellationToken-) where you provide completion items.
 
-This method will be called on all available `IAsyncCompletionSource`, even if they returned `false` from `TryGetApplicableSpan` - this is to accommodate for extensions who wish to add completion items, but don't know about the language's syntax.
+This method will be called on all available `IAsyncCompletionSource`s, even if they returned `false` from `TryGetApplicableSpan`. 
+_This is to accommodate for extensions who wish to add completion items without the need to care about the language's syntax, and potential interference with the main language service._
 
 Items from all sources will be combined and eventually displayed in the UI. The UI will call [GetDescriptionAsync](GetDescriptionAsync) to build tooltips for items you provided.
 
@@ -35,11 +30,11 @@ Items from all sources will be combined and eventually displayed in the UI. The 
 
 Implement [IAsyncCompletionCommitManagerProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManagerProvider) that returns an instance of [IAsyncCompletionCommitManager](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManager)
 
-We use this interface to determine under what circumstances to commit a completion item - that is, to insert the completion text into the text buffer and close the completion UI.
+We use this interface to determine under which circumstances to commit (insert the completion text into the text buffer and close the completion UI) a completion item.
 
-When we first create the completion session, we access the [PotentialCommitCharacters](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#P-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManager-PotentialCommitCharacters) property. This happens on UI thread, therefore this method should return a preallocated array of characters that potentially commit completion by being typed.
+When we first create the completion session, we access the [PotentialCommitCharacters](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#P-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManager-PotentialCommitCharacters) property that returns characters that potentially commit completion when user types them. We access this property, therefore it should return a preallocated array.
 
-Typically, this includes space and other token delimeters such as `.`, `(`, `)`. Don't worry about Tab and Enter, as they are handled separately. If a character is a commit character in some, but not all situations, you must add it to the list. Characters from available `IAsyncCompletionCommitManager`s are combined into one list for the duration of the completion session.
+Typically, the commit characters include space and other token delimeters such as `.`, `(`, `)`. Don't worry about Tab and Enter, as they are handled separately. If a character is a commit character in some, but not all situations, you must add it to this collection. Characters from available `IAsyncCompletionCommitManager`s are combined into a single collection for the duration of the completion session.
 
 We maintain this list so that editor's completion feature can quickly ignore characters that are not commit characters. If user types a character found in the provided array, Editor will call [ShouldCommitCompletion](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionCommitManager-ShouldCommitCompletion-System-Char,Microsoft-VisualStudio-Text-SnapshotPoint-) on the UI thread. This is an opportunity to tell whether certain character is indeed a commit character in the given location. In most cases, simply return `true`, which means that every character in `PotentialCommitCharacters` will trigger the commit behavior.
 
@@ -61,11 +56,27 @@ Implement [GetCompletionContextAsync](https://github.com/Microsoft/vs-editor-api
 
 # How to implement custom sorting and filtering
 
-Visual Studio provides standard sorting and filtering facilities, but you may want to provide custom behavior for specific ContentType or TextViewRoles. Decorate `IAsyncCompletionItemManagerProvider` with MEF metadata to narrow the scope for your UI.
+Visual Studio provides standard sorting and filtering facilities, but you may want to provide custom behavior for ContentType and TextViewRoles of your choice. 
 
-Implement [IAsyncCompletionItemManagerProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManagerProvider) that returns an instance of [IAsyncCompletionItemManager](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager)
+Implement [IAsyncCompletionItemManagerProvider](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManagerProvider) that returns an instance of [IAsyncCompletionItemManager](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager). Decorate `IAsyncCompletionItemManagerProvider` with MEF metadata `ContentType` and optionally `TextViewRoles` to narrow the scope of your extension.
 
-`To do: write this section, and write about IAsyncCompletionSession`
+The completion feature in Visual Studio is represented by `IAsyncCompletionSession` (we'll now call it "Session"). This object is active from the moment completion is "triggered" (see [TryGetApplicableSpan](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSource-TryGetApplicableSpan-System-Char,Microsoft-VisualStudio-Text-SnapshotPoint,Microsoft-VisualStudio-Text-SnapshotSpan@-)) until it is Dismissed (pressing Escape or clicking away from completion UI) or until a completion item is Commited. The Session object holds properties that don't drastically change throughout the lifetime of the session: it stores the `ITrackingSpan` where completion is happening, has a reference to the `ITextView` (which may be null in Cascade!) and has a `PropertyBag`.
+
+Immediately after obtaining `CompletionItem`s from `IAsyncCompletionSource`s, the Session calls [SortCompletionListAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager-SortCompletionListAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInitialData,System-Threading-CancellationToken-). Then, the Session calls [UpdateCompletionListAsync](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionItemManager-UpdateCompletionListAsync-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInstantenousData,System-Threading-CancellationToken-) and will do so as long as the user is typing. Both methods are called asynchronously and take similar paremeters which we will cover shortly. 
+
+The purpose of `SortCompletionListAsync` is to sort items we received from multiple `IAsyncCompletionSource`s.
+`UpdateCompletionListAsync` will receive this sorted list. This is merely a performance improvement so that `UpdateCompletionListAsync` doesn't need to sort.
+
+The purpose of `UpdateCompletionListAsync` is to produce a final list of items to display in the UI, and to provide information on how to display items in the UI. All the information is bundled in [FilteredCompletionModel](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-FilteredCompletionModel)
+
+**Important:**
+
+Let's go over the asynchronous computation model.
+Suppose user is continuously typing. At every keystroke, we take a reference to the text snapshot in the editor. If we have time, we call `UpdateCompletionListAsync`. If user typed quickly, we won't call `UpdateCompletionListAsync`. Or perhaps user typed (and modified editor's contents) while you were processing `UpdateCompletionListAsync`. 
+
+This means that information from `IAsyncCompletionSession` or its reference to `ITextView` may be stale. This is why we maintain an immutable model that stores all important properties of the completion session. We select the relevant bits and put them into second parameter of `SortCompletionListAsync` and `UpdateCompletionListAsync`: [SessionInitialData](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInitialData-#ctor-System-Collections-Immutable-ImmutableArray%7BMicrosoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-CompletionItem%7D,Microsoft-VisualStudio-Text-ITextSnapshot,Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-InitialTrigger-) and [SessionInstantenousData](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInstantenousData) respectively.
+
+We introduced these data transfer objects to keep method signatures short.
 
 
 # How to implement the UI
@@ -87,6 +98,8 @@ When user clicks a filter button, create a new instance of `CompletionFilterWith
 When user changes the selected item by clicking on it, call CompletionItemSelected event (**TODO: event's documentation is not available**)
 
 Handling of Up, Down, Page Up and Page Down keys is done on the Editor's side, the UI should not handle these cases. When handling Page Up and Page Down keys, we use the [ICompletionPresenterProvider.ResultsPerPage](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#P-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenterProvider-ResultsPerPage) property to select appropriate item.
+
+# How to interact with completion
 
 # Best practices
 
