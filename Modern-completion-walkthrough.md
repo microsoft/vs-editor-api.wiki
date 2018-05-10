@@ -8,6 +8,7 @@
 * [How to implement custom sorting and filtering](#how-to-implement-custom-sorting-and-filtering)
 * [How to implement the UI](#how-to-implement-the-ui)
 * [How to interact with completion](#how-to-interact-with-completion)
+* [When completion is available](#when-completion-is-available)
 * [Best practices](#best-practices)
 
 # Basics
@@ -140,14 +141,29 @@ The completion session depends on the `ICompletionPresenter` to accurately repor
 * `GetComputedItems` method that blocks to finish computation and returns `ComputedCompletionItems`
 * event `ItemsUpdated` that retruns `ComputedCompletionItems` after computation finished.
 
-The `ComputedCompletionItems` class stores:
+The `ComputedCompletionItems`, available from `IAsyncCompletionSession.ItemsUpdated` and `IAsyncCompletionSession.GetComputedItems()` stores:
 * Items
 * Suggestion item
 * Currently selected item
 * Whether the selected item is a suggestion item
 
+# When completion is available
 
+Prior to starting, completion checks the following:
 
+* `IFeatureService.IsEnabled(PredefinedEditorFeatureNames.Completion)`
+    * `IFeatureService` allows features to be disabled per view or per application
+    * `IFeatureService` allows a group of features to be disabled, e.g. "disable all popups"
+    * Current and planned uses:
+        * Inline Rename, for the duration of rename session
+        * Multi Caret, until the two features are certified to work together
+        * ReSharper, because their hacks to disable a feature don't work with the asynchronous nature of Async Completion
+
+* Is `CompletionAPI` enabled in `IVsExperimentationService`
+
+* `IAsyncCompletionBroker.IsCompletionSupported` checks if there are any 
+    * `IAsyncCompletionSourceProvider`s and
+    * `IAsyncCompletionItemManager`s for a target content type
 
 # Best practices
 
