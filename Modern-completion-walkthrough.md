@@ -1,7 +1,5 @@
 # Async Completion API walkthrough
 
-Hello and welcome to the async completion API walkthrough.
-
 **Table of contents:**
 
 * [Basics](#basics)
@@ -20,6 +18,8 @@ All helper types are defined in `Microsoft.VisualStudio.Language.Intellisense.As
 ![image](https://user-images.githubusercontent.com/1673956/39842615-f281077e-539b-11e8-8440-1421f9cbe7fd.png)
 
 Completion in VS uses MEF to discover extensions. Specifically, VS is looking for exports of type `IAsyncCompletionSourceProvider`, `IAsyncCompletionItemManagerProvider`, `IAsyncCompletionCommitManagerProvider` and `ICompletionPresenterProvider`. Each export must be decorated with `Name` and `ContentType` metadata. It may be decorated with `TextViewRoles` and `Order` metadata.
+
+In general, methods named `...Async` are invoked on the background thread and are cancelable. Otherwise, methods are invoked on the UI thread.
 
 # How to implement a language service that participates in async completion API
 
@@ -111,14 +111,43 @@ When user changes the selected item by clicking on it, call CompletionItemSelect
 
 Handling of Up, Down, Page Up and Page Down keys is done on the Editor's side, the UI should not handle these cases. When handling Page Up and Page Down keys, we use the [ICompletionPresenterProvider.ResultsPerPage](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#P-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-ICompletionPresenterProvider-ResultsPerPage) property to select appropriate item.
 
+The completion session depends on the `ICompletionPresenter` to accurately report the state of the UI using the following events:
+
+* `FiltersChanged` that computes new set of items to display after user changed completion filters
+* `CompletionItemSelected` that updates the selected item after user clicked it
+* `CommitRequested` when user double-clicked an item
+* `CompletionClosed` when the UI is closed.
+
 # How to interact with completion
 
-[IAsyncCompletionBroker](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker) is the entry point to the completion feature. It provides means to get existing Session via [GetSession](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-GetSession-Microsoft-VisualStudio-Text-Editor-ITextView-), see if Session is active via [IsCompletionActive](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-IsCompletionActive-Microsoft-VisualStudio-Text-Editor-ITextView-) and see if there are any available `IAsyncCompletionSourceProvider`s available with via [IsCompletionSupported](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-IsCompletionSupported-Microsoft-VisualStudio-Utilities-IContentType-)
-It also provides a way to trigger a new session using [TriggerCompletion](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-TriggerCompletion-Microsoft-VisualStudio-Text-Editor-ITextView,Microsoft-VisualStudio-Text-SnapshotPoint,System-Char-)
+[IAsyncCompletionBroker](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker) is the entry point to the completion feature:
 
-All of these four methods operate on a per-`ITextView` basis. The `IAsyncCompletionBroker` also exposes an event raised when a new Session is triggered.
+* method [TriggerCompletion](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-TriggerCompletion-Microsoft-VisualStudio-Text-Editor-ITextView,Microsoft-VisualStudio-Text-SnapshotPoint,System-Char-) is used by VS to trigger a new session
+* method [IsCompletionActive](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-IsCompletionActive-Microsoft-VisualStudio-Text-Editor-ITextView-) lets you can see if there is an active session in a given `ITextView`
+* method [GetSession](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-GetSession-Microsoft-VisualStudio-Text-Editor-ITextView-) gets the active session in a given `ITextView` or returns null.
+* method [IsCompletionSupported](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-IsCompletionSupported-Microsoft-VisualStudio-Utilities-IContentType-) returns whether there are any available `IAsyncCompletionSourceProvider`s for a given `IContentType`.
 
-Further, a `IAsyncCompletionSession` raises events when: **TODO**
+[IAsyncCompletionSession](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionSession) exposes the following:
+
+* property `TextView` which is a reference to pertinent text view
+    * note its `ITextSnapshot` may be different from what's used during computation. See [SessionInstantenousData](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-Data-SessionInstantenousData) for the correct `ITextSnapshot`.
+* property `ApplicableSpan` which tracks span
+    1. Whose content is used to filter completion
+    1. That will be replaced by committed item
+* event `CompletionTriggered` when completion session is triggered
+* event `ItemCommitted` when completion commits and closes, 
+* event `Dismissed` when completion closes without committing.
+* `GetComputedItems` method that blocks to finish computation and returns `ComputedCompletionItems`
+* event `ItemsUpdated` that retruns `ComputedCompletionItems` after computation finished.
+
+The `ComputedCompletionItems` class stores:
+* Items
+* Suggestion item
+* Currently selected item
+* Whether the selected item is a suggestion item
+
+
+
 
 # Best practices
 
