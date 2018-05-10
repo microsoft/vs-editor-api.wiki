@@ -113,6 +113,13 @@ Handling of Up, Down, Page Up and Page Down keys is done on the Editor's side, t
 
 # How to interact with completion
 
+[IAsyncCompletionBroker](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#T-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker) is the entry point to the completion feature. It provides means to get existing Session via [GetSession](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-GetSession-Microsoft-VisualStudio-Text-Editor-ITextView-), see if Session is active via [IsCompletionActive](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-IsCompletionActive-Microsoft-VisualStudio-Text-Editor-ITextView-) and see if there are any available `IAsyncCompletionSourceProvider`s available with via [IsCompletionSupported](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-IsCompletionSupported-Microsoft-VisualStudio-Utilities-IContentType-)
+It also provides a way to trigger a new session using [TriggerCompletion](https://github.com/Microsoft/vs-editor-api/wiki/Modern-completion-API#M-Microsoft-VisualStudio-Language-Intellisense-AsyncCompletion-IAsyncCompletionBroker-TriggerCompletion-Microsoft-VisualStudio-Text-Editor-ITextView,Microsoft-VisualStudio-Text-SnapshotPoint,System-Char-)
+
+All of these four methods operate on a per-`ITextView` basis. The `IAsyncCompletionBroker` also exposes an event raised when a new Session is triggered.
+
+Further, a `IAsyncCompletionSession` raises events when: **TODO**
+
 # Best practices
 
 ### Best practices for completion item source
