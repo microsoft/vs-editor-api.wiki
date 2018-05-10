@@ -1,4 +1,7 @@
+# Click here:
 [Discussion in the issue](https://github.com/Microsoft/vs-editor-api/issues/9)
+
+---
 
 # Async Completion API walkthrough
 
