@@ -1,5 +1,4 @@
-# Click here:
-[Discussion in the issue](https://github.com/Microsoft/vs-editor-api/issues/9)
+# [Go to discussion](https://github.com/Microsoft/vs-editor-api/issues/9)
 
 ---
 
