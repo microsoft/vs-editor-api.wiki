@@ -39,8 +39,22 @@ We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEd
 * The service tracks disabled features in its scope, unless this is a `IFeatureServiceFactory.GlobalFeatureService`
 
 * `IsEnabled(string featureName)` returns whether a feature or its base is disabled in this scope or parent scope.
+  * This traverses the (small) hierarchy of scopes to produce an answer
 * `Disable(string featureName, IFeatureController controller)` disables a feature
+  * Returns a disposable `IFeatureDisableToken`. Disposing it cancels the request to disable.
+* `EventHandler<FeatureUpdatedEventArgs> StateUpdated` notifies when a feature or its base was disabled or restored in this scope or parent scope. 
+  * We don't recommend using it, though, as it is used for internal messaging and is raised even if the state of the feature ultimately has not changed (because of base features or other scopes overriding this scope's state)
+* `GetCookie(string featureName)` offers quick access to the feature state
 
+## IFeatureCookie
+
+* `EventHandler<FeatureChangedEventArgs> StateChanged` notifies when the disabled state of the feature changed.
+* `IsEnabled` offers O(1) access to the value
+* `FeatureName` 
+
+## Sample code:
+
+Defining available features:
 ```
 [Export]
 [Name(nameof(MyFeature))]   // required
@@ -48,6 +62,7 @@ We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEd
 public FeatureDefinition MyFeature;
 ```
 
+Disabling a feature:
 ```
 [Import]
 IFeatureServiceFactory FeatureServiceFactory;
@@ -55,9 +70,28 @@ IFeatureServiceFactory FeatureServiceFactory;
 IFeatureService globalService = FeatureServiceFactory.GlobalFeatureService;
 IFeatureService localService = FeatureServiceFactory.GetOrCreate(scope); // scope is an IPropertyOwner
 
-// Also have a reference to <see cref="IFeatureController"/>:
+// Need to have a reference to <see cref="IFeatureController"/>:
 IFeatureController MyFeatureController;
+
 // Interact with the <see cref="IFeatureService"/>:
-globalService.Disable(PredefinedEditorFeatureNames.Popup, MyFeatureController);
-localService.IsEnabled(PredefinedEditorFeatureNames.Completion); // returns false, because Popup is a base definition of Completion and because global scope is a superset of local scope.
+var token = globalService.Disable(PredefinedEditorFeatureNames.Popup, MyFeatureController);
+
+// Dispose token to reenable the feature
+token.Dispose();
+```
+
+Checking feature state:
+```
+[Import]
+IFeatureServiceFactory FeatureServiceFactory;
+
+IFeatureService globalService = FeatureServiceFactory.GlobalFeatureService;
+IFeatureService localService = FeatureServiceFactory.GetOrCreate(scope); // scope is an IPropertyOwner
+
+var cookie = localService.GetCookie(PredefinedEditorFeatureNames.Completion)
+
+// Interact with the <see cref="IFeatureService"/>:
+var test1 = localService.IsEnabled(PredefinedEditorFeatureNames.Completion); // returns false, because Popup is a base definition of Completion and because global scope is a superset of local scope.
+
+var test2 = cookie.IsEnabled; // also returns false. This value is always up to date
 ```
