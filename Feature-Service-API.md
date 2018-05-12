@@ -9,20 +9,37 @@ Previously, Visual Studio features were disabled through a combination of method
 
 The API is defined in `Microsoft.VisualStudio.Utilities`
 
-* `FeatureDefinition` is a MEF part that registers a feature, later accessed by string. Applicable metadata:
- * Required `Name(string)`, used to disable the feature or check its status
- * Optional `BaseDefinition(string)`, which means that feature is disabled if its base feature is disabled
+## FeatureDefinition
+
+`FeatureDefinition` is a MEF part that registers a feature, later accessed by string. Applicable metadata:
+
+* Required `Name(string)`, used to disable the feature or check its status
+* Optional `BaseDefinition(string)`, which means that feature is disabled if its base feature is disabled
 
 We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEditorFeatureNames`:
 `Editor`, `Popup`, `InteractivePopup` and `Completion`. This list will grow as we onboard more features.
 
-* `IFeatureServiceFactory` is a MEF part used to obtain instances of `IFeatureService`
- * `GlobalFeatureService` returns VS-wide `IFeatureService`
- * `GetOrCreate(IPropertyOwner scope)` returns `IFeatureService` applicable to given scope, for example `ITextView`
+## IFeatureServiceFactory
 
-* `IFeatureService` is used to disable\restore a feature and to check its availability
- * `IsEnabled(string featureName)` returns whether a feature or its base is disabled in this scope or parent scope.
- * 
+`IFeatureServiceFactory` is a MEF part used to obtain instances of `IFeatureService`
+
+* `GlobalFeatureService` returns VS-wide `IFeatureService`
+* `GetOrCreate(IPropertyOwner scope)` returns `IFeatureService` applicable to given scope, for example `ITextView`
+
+## IFeatureController
+
+`IFeatureController` is an empty interface used to uniquely identifies someone who attempts to disable a feature. 
+
+* It prevents unintentional double-disables or double-enables.
+* We use it also collect telemetry on who disables features we build 💔
+
+## IFeatureService
+
+`IFeatureService` is used to disable\restore a feature and to check its availability. 
+* The service tracks disabled features in its scope, unless this is a `IFeatureServiceFactory.GlobalFeatureService`
+
+* `IsEnabled(string featureName)` returns whether a feature or its base is disabled in this scope or parent scope.
+* `Disable(string featureName, IFeatureController controller)` disables a feature
 
 ```
 [Export]
