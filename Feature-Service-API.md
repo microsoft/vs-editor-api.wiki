@@ -40,7 +40,7 @@ We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEd
 
 `IFeatureService` is used to disable\restore a feature and to check its availability. 
 * The service tracks disabled features in its scope (if obtained via `IFeatureServiceFactory.GetOrCreate(IPropertyOwner scope)`, unless this is a `IFeatureServiceFactory.GlobalFeatureService`
-  * In implementation of each feature, we test if it is available in its closest scope, e.g. an `ITextView`. The `IFeatureService` propagates the query to parent services, until the global feature service is reached.
+  * In implementation of each feature, we test if it is available in its closest scope, e.g. an `ITextView`. If it is available, we query the parent services, until the global feature service is reached. Only if feature is available in all scopes, VS answers that it is available.
 
 * `IsEnabled(string featureName)` returns whether a feature or its base is disabled in this scope or parent scope.
   * This traverses the (small) hierarchy of scopes to produce an answer
