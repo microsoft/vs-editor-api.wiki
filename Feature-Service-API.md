@@ -9,7 +9,7 @@ Previously, extenders wishing to disable a Visual Studio features resorted to so
 
 Feature Service provides an extensible way to disable features or groups of features in specific scope or throughout the application.
 * By disabling a group of features (e.g. popups), the extender does not need to revisit their code in the future when Visual Studio introduces a new feature, which is a popup.
-* The scope is indicated by `IPropertyOwner`. This includes `ITextView`, which means that extender may disable a feature only in a specific editor.
+* The scope is indicated by mutually agreed upon `IPropertyOwner`s. Currently, VS features check their availability in their respective `ITextView`s, which implement `IPropertyOwner`. In the future, we plan to check availability for respective content types.
 * The API is defined in `Microsoft.VisualStudio.Utilities`
 
 ## FeatureDefinition
@@ -66,31 +66,51 @@ Defining available features:
 public FeatureDefinition MyFeature;
 ```
 
-Disabling a feature:
+**Disabling a feature**
+
+In this example, we disable popups in specific ITextView, as well as disable all popups for the duration of an operation.
+```
+    [Export(typeof(IWpfTextViewCreationListener))]
+    [ContentType("CSharp")]
+    [TextViewRole(PredefinedTextViewRoles.Editable)]
+    class PopupDisabler : IWpfTextViewCreationListener, IFeatureController
+    {
+        #region Imports
+
+        [Import]
+        private IFeatureServiceFactory FeatureServiceFactory;
+
+        #endregion
+
+        #region IWpfTextViewCreationListener
+
+        public void TextViewCreated(IWpfTextView textView)
+        {
+            var token = FeatureServiceFactory.GetOrCreate(textView).Disable(PredefinedEditorFeatureNames.Popup, this);
+            // All participating popups pertinent to this textView are now disabled
+
+            textView.Closed += (sender, args) => token.Dispose(); // Cancel the request to disable popups
+        }
+
+        public void OperationWithoutInterference()
+        {
+            using (FeatureServiceFactory.GlobalFeatureService.Disable(PredefinedEditorFeatureNames.Popup, this))
+            {
+                // All participating popups are now disabled
+            }
+            // All participating popups are now enabled
+        }
+    }
+```
+
+**Checking feature state:**
+
+In this example, we check for availability of Completion. The base feature of Completion is Popup, and we will assume that code from previous example disables the popups.
 ```
 [Import]
 IFeatureServiceFactory FeatureServiceFactory;
 
-IFeatureService globalService = FeatureServiceFactory.GlobalFeatureService;
-IFeatureService localService = FeatureServiceFactory.GetOrCreate(scope); // scope is an IPropertyOwner
-
-// Need to have a reference to <see cref="IFeatureController"/>:
-IFeatureController MyFeatureController;
-
-// Interact with the <see cref="IFeatureService"/>:
-var token = globalService.Disable(PredefinedEditorFeatureNames.Popup, MyFeatureController);
-
-// Dispose token to reenable the feature
-token.Dispose();
-```
-
-Checking feature state:
-```
-[Import]
-IFeatureServiceFactory FeatureServiceFactory;
-
-IFeatureService globalService = FeatureServiceFactory.GlobalFeatureService;
-IFeatureService localService = FeatureServiceFactory.GetOrCreate(scope); // scope is an IPropertyOwner
+IFeatureService localService = FeatureServiceFactory.GetOrCreate(scope); // scope is an IPropertyOwner, e.g. ITextView
 
 var cookie = localService.GetCookie(PredefinedEditorFeatureNames.Completion)
 
@@ -98,4 +118,6 @@ var cookie = localService.GetCookie(PredefinedEditorFeatureNames.Completion)
 var test1 = localService.IsEnabled(PredefinedEditorFeatureNames.Completion); // returns false, because Popup is a base definition of Completion and because global scope is a superset of local scope.
 
 var test2 = cookie.IsEnabled; // also returns false. This value is always up to date
+
+cookie.StateChanged(sender, args) => React(args.IsEnabled);
 ```
