@@ -5,7 +5,11 @@ Possible uses are:
 * Multi caret to disable completion 
 * R# to disable completion in C# documents
 
-Previously, Visual Studio features were disabled through a combination of method calls that ultimately suppress the feature from being visible, but they cause side effects, a growing need to maintain these hacks on our side and various other developer frustrations.
+Previously, extenders wishing to disable a Visual Studio features resorted to solutions that caused unwanted side effects and created a need from VS engineers to maintain these hacks.
+
+Feature Service provides an extensible way to disable features or groups of features in specific scope or throughout the application.
+* The scope is indicated by `IPropertyOwner`. This includes `ITextView`
+* By disabling a group of features (e.g. popups), the extender does not need to revisit their code in the future when Visual Studio introduces a new feature, which is a popup.
 
 The API is defined in `Microsoft.VisualStudio.Utilities`
 
