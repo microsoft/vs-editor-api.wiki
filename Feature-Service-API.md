@@ -8,10 +8,9 @@ Possible uses are:
 Previously, extenders wishing to disable a Visual Studio features resorted to solutions that caused unwanted side effects and created a need from VS engineers to maintain these hacks.
 
 Feature Service provides an extensible way to disable features or groups of features in specific scope or throughout the application.
-* The scope is indicated by `IPropertyOwner`. This includes `ITextView`
 * By disabling a group of features (e.g. popups), the extender does not need to revisit their code in the future when Visual Studio introduces a new feature, which is a popup.
-
-The API is defined in `Microsoft.VisualStudio.Utilities`
+* The scope is indicated by `IPropertyOwner`. This includes `ITextView`, which means that extender may disable a feature only in a specific editor.
+* The API is defined in `Microsoft.VisualStudio.Utilities`
 
 ## FeatureDefinition
 
@@ -40,7 +39,8 @@ We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEd
 ## IFeatureService
 
 `IFeatureService` is used to disable\restore a feature and to check its availability. 
-* The service tracks disabled features in its scope, unless this is a `IFeatureServiceFactory.GlobalFeatureService`
+* The service tracks disabled features in its scope (if obtained via `IFeatureServiceFactory.GetOrCreate(IPropertyOwner scope)`, unless this is a `IFeatureServiceFactory.GlobalFeatureService`
+  * In implementation of each feature, we test if it is available in its closest scope, e.g. an `ITextView`. The `IFeatureService` propagates the query to parent services, until the global feature service is reached.
 
 * `IsEnabled(string featureName)` returns whether a feature or its base is disabled in this scope or parent scope.
   * This traverses the (small) hierarchy of scopes to produce an answer
