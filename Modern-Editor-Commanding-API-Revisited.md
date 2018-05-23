@@ -729,9 +729,9 @@ Resolution:
 1. Introduce a concept of “buffer resolver” extensibility point, which, given a text view would be responsible to determine which buffers should a command be routed to. Default implementation will determine affected buffers based on caret position mapping (basically following Razor behavior).
 2. At command execution time construct a dynamic chain of command handlers based on the following inputs: buffer graph trimmed to buffers affected (based on buffer resolvers), content types graph, command handler Order metadata:
 
-For each buffer in the trimmed buffer graph in topological order
-	For each content type in the hierarchy of content types of this buffer’s content types ordered from most specific to least specific
-		Select command handlers targeting this content type, order by Order metadata
+* For each buffer in the trimmed buffer graph in topological order
+* * For each content type in the hierarchy of content types of this buffer’s content types ordered from most specific to least specific
+* * * Select command handlers targeting this content type, order by Order metadata
 
 For example, Razor view with caret being inside C# block:
 Buffer graph:
