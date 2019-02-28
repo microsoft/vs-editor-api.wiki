@@ -3,13 +3,13 @@ Feature Service is an API that offers a standardized way to disable various Visu
 Possible uses are:
 * Inline rename to disable interactive popups
 * Multi caret to disable completion 
-* R# to disable completion in C# documents
+* Alternative completion engine to disable VS completion
 
 Previously, extenders wishing to disable a Visual Studio features resorted to solutions that caused unwanted side effects and created a need from VS engineers to maintain these hacks.
 
 Feature Service provides an extensible way to disable features or groups of features in specific scope or throughout the application.
-* By disabling a group of features (e.g. popups), the extender does not need to revisit their code in the future when Visual Studio introduces a new feature, which is a popup.
-* The scope is indicated by mutually agreed upon `IPropertyOwner`s. Currently, VS features check their availability in their respective `ITextView`s, which implement `IPropertyOwner`. In the future, we plan to check availability for respective content types.
+* By disabling a group of features (e.g. popups), the extender does not need to revisit their code in the future when Visual Studio introduces a new feature which is also a popup.
+* The scope is indicated by mutually agreed upon `IPropertyOwner`s. Currently, Completion checks its availability in their respective `ITextView`s, which implement `IPropertyOwner`. In the future, we plan to check availability for respective content types.
 * The API is defined in `Microsoft.VisualStudio.Utilities`
 
 ## FeatureDefinition
@@ -20,7 +20,7 @@ Feature Service provides an extensible way to disable features or groups of feat
 * Optional `BaseDefinition(string)`, which means that feature is disabled if its base feature is disabled
 
 We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEditorFeatureNames`:
-`Editor`, `Popup`, `InteractivePopup` and `Completion`. This list will grow as we onboard more features.
+`Editor`, `Popup`, `InteractivePopup`, `Completion` and `AsyncCompletion`. This list will grow as we onboard more features.
 
 ## IFeatureServiceFactory
 
@@ -31,10 +31,7 @@ We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEd
 
 ## IFeatureController
 
-`IFeatureController` is an empty interface used to uniquely identifies someone who attempts to disable a feature. 
-
-* It prevents unintentional double-disables or double-enables.
-* We use it also collect telemetry on who disables features we build 💔
+`IFeatureController` is an empty interface used to uniquely identifies someone who attempts to disable a feature. Its role is to prevent enabling of feature disabled by another controller.
 
 ## IFeatureService
 
@@ -48,7 +45,7 @@ We provide a few feature names in `Microsoft.VisualStudio.Utilities.PredefinedEd
   * Returns a disposable `IFeatureDisableToken`. Disposing it cancels the request to disable.
 * `EventHandler<FeatureUpdatedEventArgs> StateUpdated` notifies when a feature or its base was disabled or restored in this scope or parent scope. 
   * We don't recommend using it, though, as it is used for internal messaging and is raised even if the state of the feature ultimately has not changed (because of base features or other scopes overriding this scope's state)
-* `GetCookie(string featureName)` offers quick access to the feature state
+* `GetCookie(string featureName)` produces a cookie with O(1) access to the feature state
 
 ## IFeatureCookie
 
@@ -68,7 +65,7 @@ public FeatureDefinition MyFeature;
 
 **Disabling a feature**
 
-In this example, we disable popups in specific ITextView, as well as disable all popups for the duration of an operation.
+In this example, `TextViewCreated` disables participating popups in specific ITextView, and `OperationWithoutInterference` disables all participating popups for the duration of an operation.
 ```
     [Export(typeof(IWpfTextViewCreationListener))]
     [ContentType("CSharp")]
@@ -89,7 +86,7 @@ In this example, we disable popups in specific ITextView, as well as disable all
             var token = FeatureServiceFactory.GetOrCreate(textView).Disable(PredefinedEditorFeatureNames.Popup, this);
             // All participating popups pertinent to this textView are now disabled
 
-            textView.Closed += (sender, args) => token.Dispose(); // Cancel the request to disable popups
+            textView.Closed += (sender, args) => token.Dispose(); // Enable popups
         }
 
         public void OperationWithoutInterference()
