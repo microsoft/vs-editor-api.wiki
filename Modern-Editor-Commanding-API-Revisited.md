@@ -737,16 +737,21 @@ For example, Razor view with caret being inside C# block:
 Buffer graph:
 
 	Trimmed buffer graph (based on buffer resolvers):
-	
+                 Razor Projection
+                     /	 |
+                   C#    |      
+                  /   \  |
+              Inert    HTML
+
 	Ordered graphs: Razor projection, C#, HTML
 
 Ordered buffers and command handlers: 
 
-1. RazorCS	3. CSharp	5. HTML
-2. Projection	4. Code	
-7. Any	6. Text	
+Razor Projection     C#             HTML
+1. RazorCS	     3. CSharp      5. HTML
+2. Projection        4. Code	
+7. Any               6. Text	
 		
-
 ### IOleCommandTarget deprecation strategy
 
 1. Incentivize partners and 3rd party extenders to migrate by enabling command handler reuse between VS and VS for Mac.
